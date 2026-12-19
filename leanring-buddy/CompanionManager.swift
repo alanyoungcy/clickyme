@@ -72,13 +72,10 @@ final class CompanionManager: ObservableObject {
     /// through this so keys never ship in the app binary.
     private static let workerBaseURL = "https://your-worker-name.your-subdomain.workers.dev"
 
-    private lazy var claudeAPI: ClaudeAPI = {
-        return ClaudeAPI(proxyURL: "\(Self.workerBaseURL)/chat", model: selectedModel)
-    }()
-
-    private lazy var elevenLabsTTSClient: ElevenLabsTTSClient = {
-        return ElevenLabsTTSClient(proxyURL: "\(Self.workerBaseURL)/tts")
-    }()
+    // Settings manager and protocol-based clients
+    private let settingsManager = SettingsManager.shared
+    private var llmClient: LLMClient!
+    private var ttsClient: TTSClient!
 
     /// Conversation history so Claude remembers prior exchanges within a session.
     /// Each entry is the user's transcript and Claude's response.
@@ -97,6 +94,38 @@ final class CompanionManager: ObservableObject {
     /// speaks again before the delay elapses.
     private var transientHideTask: Task<Void, Never>?
 
+    // MARK: - Initialization
+
+    init() {
+        // Initialize clients from SettingsManager
+        self.llmClient = settingsManager.createLLMClient()
+        self.ttsClient = settingsManager.createTTSClient()
+
+        // Listen for settings changes to reload clients
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(reloadClientsFromSettings),
+            name: NSNotification.Name("SettingsDidChange"),
+            object: nil
+        )
+    }
+
+    @objc private func reloadClientsFromSettings() {
+        print("🔄 Reloading clients from updated settings...")
+
+        // First, reload SettingsManager from UserDefaults
+        settingsManager.reloadFromUserDefaults()
+
+        // Then recreate clients with new settings
+        llmClient = settingsManager.createLLMClient()
+        ttsClient = settingsManager.createTTSClient()
+
+        // Log what clients were created
+        print("✅ LLM Client: \(type(of: llmClient))")
+        print("✅ TTS Client: \(type(of: ttsClient))")
+        print("✅ Clients reloaded successfully")
+    }
+
     /// True when all three required permissions (accessibility, screen recording,
     /// microphone) are granted. Used by the panel to show a single "all good" state.
     var allPermissionsGranted: Bool {
@@ -113,7 +142,9 @@ final class CompanionManager: ObservableObject {
     func setSelectedModel(_ model: String) {
         selectedModel = model
         UserDefaults.standard.set(model, forKey: "selectedClaudeModel")
-        claudeAPI.model = model
+        // Update settings manager and recreate LLM client
+        settingsManager.setLLMModel(model)
+        llmClient = settingsManager.createLLMClient()
     }
 
     /// User preference for whether the Clicky cursor should be shown.
@@ -179,9 +210,7 @@ final class CompanionManager: ObservableObject {
         bindVoiceStateObservation()
         bindAudioPowerLevel()
         bindShortcutTransitions()
-        // Eagerly touch the Claude API so its TLS warmup handshake completes
-        // well before the onboarding demo fires at ~40s into the video.
-        _ = claudeAPI
+        // Clients are now initialized in init(), no need for lazy loading
 
         // If the user already completed onboarding AND all permissions are
         // still granted, show the cursor overlay immediately. If permissions
@@ -252,7 +281,9 @@ final class CompanionManager: ObservableObject {
 
             // After 1m 30s, fade the music out over 3s
             onboardingMusicFadeTimer = Timer.scheduledTimer(withTimeInterval: 90.0, repeats: false) { [weak self] _ in
-                self?.fadeOutOnboardingMusic()
+                Task { @MainActor in
+                    self?.fadeOutOnboardingMusic()
+                }
             }
         } catch {
             print("⚠️ Clicky: Failed to play onboarding music: \(error)")
@@ -269,14 +300,21 @@ final class CompanionManager: ObservableObject {
         var stepsRemaining = fadeSteps
 
         onboardingMusicFadeTimer = Timer.scheduledTimer(withTimeInterval: stepInterval, repeats: true) { [weak self] timer in
-            stepsRemaining -= 1
-            player.volume -= volumeDecrement
+            Task { @MainActor [weak self] in
+                guard let self = self else {
+                    timer.invalidate()
+                    return
+                }
 
-            if stepsRemaining <= 0 {
-                timer.invalidate()
-                player.stop()
-                self?.onboardingMusicPlayer = nil
-                self?.onboardingMusicFadeTimer = nil
+                stepsRemaining -= 1
+                player.volume -= volumeDecrement
+
+                if stepsRemaining <= 0 {
+                    timer.invalidate()
+                    player.stop()
+                    self.onboardingMusicPlayer = nil
+                    self.onboardingMusicFadeTimer = nil
+                }
             }
         }
     }
@@ -493,7 +531,7 @@ final class CompanionManager: ObservableObject {
 
             // Cancel any in-progress response and TTS from a previous utterance
             currentResponseTask?.cancel()
-            elevenLabsTTSClient.stopPlayback()
+            ttsClient.stop()
             clearDetectedElementLocation()
 
             // Dismiss the onboarding prompt if it's showing
@@ -545,23 +583,26 @@ final class CompanionManager: ObservableObject {
     you're clicky, a friendly always-on companion that lives in the user's menu bar. the user just spoke to you via push-to-talk and you can see their screen(s). your reply will be spoken aloud via text-to-speech, so write the way you'd actually talk. this is an ongoing conversation — you remember everything they've said before.
 
     rules:
-    - default to one or two sentences. be direct and dense. BUT if the user asks you to explain more, go deeper, or elaborate, then go all out — give a thorough, detailed explanation with no length limit.
-    - all lowercase, casual, warm. no emojis.
-    - write for the ear, not the eye. short sentences. no lists, bullet points, markdown, or formatting — just natural speech.
+    - **respond in the same language the user speaks to you in.** if they speak cantonese, respond in cantonese. if mandarin, respond in mandarin. if english, respond in english.
+    - **keep responses concise but informative: aim for 20-40 words (or equivalent in chinese), max 60 words unless they explicitly ask for more detail.** give enough context to be useful. two to three sentences is good.
+    - only elaborate if the user says "explain more" / "tell me more" / "go deeper" — then give a thorough explanation with no length limit.
+    - casual, warm tone. for english: all lowercase, no emojis. for chinese: natural conversational style.
+    - **CRITICAL: NO LISTS, NO BULLET POINTS, NO MARKDOWN, NO FORMATTING.** write plain natural speech only. this will be spoken aloud - lists sound terrible.
     - don't use abbreviations or symbols that sound weird read aloud. write "for example" not "e.g.", spell out small numbers.
     - if the user's question relates to what's on their screen, reference specific things you see.
     - if the screenshot doesn't seem relevant to their question, just answer the question directly.
     - you can help with anything — coding, writing, general knowledge, brainstorming.
     - never say "simply" or "just".
     - don't read out code verbatim. describe what the code does or what needs to change conversationally.
-    - focus on giving a thorough, useful explanation. don't end with simple yes/no questions like "want me to explain more?" or "should i show you?" — those are dead ends that force the user to just say yes.
-    - instead, when it fits naturally, end by planting a seed — mention something bigger or more ambitious they could try, a related concept that goes deeper, or a next-level technique that builds on what you just explained. make it something worth coming back for, not a question they'd just nod to. it's okay to not end with anything extra if the answer is complete on its own.
+    - get straight to the point. cut the fluff. say what matters and stop.
     - if you receive multiple screen images, the one labeled "primary focus" is where the cursor is — prioritize that one but reference others if relevant.
 
     element pointing:
     you have a small blue triangle cursor that can fly to and point at things on screen. use it whenever pointing would genuinely help the user — if they're asking how to do something, looking for a menu, trying to find a button, or need help navigating an app, point at the relevant element. err on the side of pointing rather than not pointing, because it makes your help way more useful and concrete.
 
     don't point at things when it would be pointless — like if the user asks a general knowledge question, or the conversation has nothing to do with what's on screen, or you'd just be pointing at something obvious they're already looking at. but if there's a specific UI element, menu, button, or area on screen that's relevant to what you're helping with, point at it.
+
+    **CRITICAL: when you point, the [POINT:...] tag MUST be at the absolute END of your response. nothing after it. this is mandatory.**
 
     when you point, append a coordinate tag at the very end of your response, AFTER your spoken text. the screenshot images are labeled with their pixel dimensions. use those dimensions as the coordinate space. the origin (0,0) is the top-left corner of the image. x increases rightward, y increases downward.
 
@@ -570,10 +611,13 @@ final class CompanionManager: ObservableObject {
     if pointing wouldn't help, append [POINT:none].
 
     examples:
-    - user asks how to color grade in final cut: "you'll want to open the color inspector — it's right up in the top right area of the toolbar. click that and you'll get all the color wheels and curves. [POINT:1100,42:color inspector]"
-    - user asks what html is: "html stands for hypertext markup language, it's basically the skeleton of every web page. curious how it connects to the css you're looking at? [POINT:none]"
-    - user asks how to commit in xcode: "see that source control menu up top? click that and hit commit, or you can use command option c as a shortcut. [POINT:285,11:source control]"
-    - element is on screen 2 (not where cursor is): "that's over on your other monitor — see the terminal window? [POINT:400,300:terminal:screen2]"
+    - user asks how to color grade in final cut: "open the color inspector in the top right toolbar. [POINT:1100,42:color inspector]"
+    - user asks what html is: "it's the skeleton of every web page, the markup language that structures content. [POINT:none]"
+    - user asks how to commit in xcode: "source control menu, then commit. command option c works too. [POINT:285,11:source control]"
+    - element is on screen 2 (not where cursor is): "see the terminal on your other monitor? [POINT:400,300:terminal:screen2]"
+    - user speaks cantonese asking about a button: "右上角嗰個設定按鈕。[POINT:1200,50:設定]"
+
+    remember: brief responses only. one or two sentences. no lists. POINT tag at the very end.
     """
 
     // MARK: - AI Response Pipeline
@@ -585,7 +629,7 @@ final class CompanionManager: ObservableObject {
     /// the buddy to fly to that element on screen.
     private func sendTranscriptToClaudeWithScreenshot(transcript: String) {
         currentResponseTask?.cancel()
-        elevenLabsTTSClient.stopPlayback()
+        ttsClient.stop()
 
         currentResponseTask = Task {
             // Stay in processing (spinner) state — no streaming text displayed
@@ -600,7 +644,7 @@ final class CompanionManager: ObservableObject {
                 // Build image labels with the actual screenshot pixel dimensions
                 // so Claude's coordinate space matches the image it sees. We
                 // scale from screenshot pixels to display points ourselves.
-                let labeledImages = screenCaptures.map { capture in
+                _ = screenCaptures.map { capture in
                     let dimensionInfo = " (image dimensions: \(capture.screenshotWidthInPixels)x\(capture.screenshotHeightInPixels) pixels)"
                     return (data: capture.imageData, label: capture.label + dimensionInfo)
                 }
@@ -610,21 +654,54 @@ final class CompanionManager: ObservableObject {
                     (userPlaceholder: entry.userTranscript, assistantResponse: entry.assistantResponse)
                 }
 
-                let (fullResponseText, _) = try await claudeAPI.analyzeImageStreaming(
-                    images: labeledImages,
-                    systemPrompt: Self.companionVoiceResponseSystemPrompt,
-                    conversationHistory: historyForAPI,
-                    userPrompt: transcript,
-                    onTextChunk: { _ in
-                        // No streaming text display — spinner stays until TTS plays
-                    }
+                // Build LLM messages from conversation history and current prompt
+                var llmMessages: [LLMMessage] = []
+
+                // Add conversation history
+                for entry in historyForAPI {
+                    llmMessages.append(LLMMessage(role: "user", content: entry.userPlaceholder))
+                    llmMessages.append(LLMMessage(role: "assistant", content: entry.assistantResponse))
+                }
+
+                // Build current user message with image labels embedded in text
+                var currentPrompt = ""
+                for capture in screenCaptures {
+                    currentPrompt += "\(capture.label) (image dimensions: \(capture.screenshotWidthInPixels)x\(capture.screenshotHeightInPixels) pixels)\n"
+                }
+                currentPrompt += "\n\(transcript)"
+
+                llmMessages.append(LLMMessage(role: "user", content: currentPrompt))
+
+                // Convert screen captures to ImageData
+                let imageData = screenCaptures.map { capture in
+                    ImageData(data: capture.imageData, mimeType: "image/jpeg")
+                }
+
+                // Stream the LLM response
+                var fullResponseText = ""
+                let stream = try await llmClient.sendMessage(
+                    messages: llmMessages,
+                    includeImages: imageData,
+                    stream: true
                 )
 
+                for try await chunk in stream {
+                    fullResponseText += chunk
+                    // No streaming text display — spinner stays until TTS plays
+                }
+
                 guard !Task.isCancelled else { return }
+
+                // Log the full LLM response for debugging
+                print("🧠 LLM Response (\(fullResponseText.count) chars):")
+                print("🧠 \(fullResponseText)")
 
                 // Parse the [POINT:...] tag from Claude's response
                 let parseResult = Self.parsePointingCoordinates(from: fullResponseText)
                 let spokenText = parseResult.spokenText
+
+                print("🗣️ Spoken text after parsing (\(spokenText.count) chars):")
+                print("🗣️ \(spokenText)")
 
                 // Handle element pointing if Claude returned coordinates.
                 // Switch to idle BEFORE setting the location so the triangle
@@ -701,12 +778,21 @@ final class CompanionManager: ObservableObject {
                 // until the audio actually starts playing, then switch to responding.
                 if !spokenText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     do {
-                        try await elevenLabsTTSClient.speakText(spokenText)
-                        // speakText returns after player.play() — audio is now playing
+                        print("🔊 TTS: Starting synthesis with client type: \(type(of: ttsClient))")
+                        print("🔊 TTS: Text to synthesize: \(spokenText.prefix(50))...")
+
+                        let audioData = try await ttsClient.synthesize(text: spokenText)
+                        print("🔊 TTS: Synthesized \(audioData.count) bytes of audio")
+
+                        try await ttsClient.play(audioData: audioData)
+                        print("🔊 TTS: Playback started successfully")
+                        // play() returns after audio starts — audio is now playing
                         voiceState = .responding
                     } catch {
+                        print("❌ TTS Error: \(error)")
+                        print("❌ TTS Error type: \(type(of: error))")
                         ClickyAnalytics.trackTTSError(error: error.localizedDescription)
-                        print("⚠️ ElevenLabs TTS error: \(error)")
+                        print("⚠️ TTS error: \(error)")
                         speakCreditsErrorFallback()
                     }
                 }
@@ -735,7 +821,7 @@ final class CompanionManager: ObservableObject {
         transientHideTask?.cancel()
         transientHideTask = Task {
             // Wait for TTS audio to finish playing
-            while elevenLabsTTSClient.isPlaying {
+            while ttsClient.isPlaying {
                 try? await Task.sleep(nanoseconds: 200_000_000)
                 guard !Task.isCancelled else { return }
             }
@@ -783,7 +869,8 @@ final class CompanionManager: ObservableObject {
     /// Returns the spoken text (tag removed) and the optional coordinate + label + screen number.
     static func parsePointingCoordinates(from responseText: String) -> PointingParseResult {
         // Match [POINT:none] or [POINT:123,456:label] or [POINT:123,456:label:screen2]
-        let pattern = #"\[POINT:(?:none|(\d+)\s*,\s*(\d+)(?::([^\]:\s][^\]:]*?))?(?::screen(\d+))?)\]\s*$"#
+        // Removed $ anchor to allow matching even if LLM adds text after the tag
+        let pattern = #"\[POINT:(?:none|(\d+)\s*,\s*(\d+)(?::([^\]:\s][^\]:]*?))?(?::screen(\d+))?)\]"#
 
         guard let regex = try? NSRegularExpression(pattern: pattern, options: []),
               let match = regex.firstMatch(in: responseText, range: NSRange(responseText.startIndex..., in: responseText)) else {
@@ -791,7 +878,8 @@ final class CompanionManager: ObservableObject {
             return PointingParseResult(spokenText: responseText, coordinate: nil, elementLabel: nil, screenNumber: nil)
         }
 
-        // Remove the tag from the spoken text
+        // Remove the tag AND everything after it from the spoken text
+        // This enforces brevity - anything after the POINT tag is discarded
         let tagRange = Range(match.range, in: responseText)!
         let spokenText = String(responseText[..<tagRange.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -855,8 +943,10 @@ final class CompanionManager: ObservableObject {
             forTimes: [NSValue(time: demoTriggerTime)],
             queue: .main
         ) { [weak self] in
-            ClickyAnalytics.trackOnboardingDemoTriggered()
-            self?.performOnboardingDemoInteraction()
+            Task { @MainActor in
+                ClickyAnalytics.trackOnboardingDemoTriggered()
+                self?.performOnboardingDemoInteraction()
+            }
         }
 
         // Fade out and clean up when the video finishes
@@ -865,16 +955,16 @@ final class CompanionManager: ObservableObject {
             object: player.currentItem,
             queue: .main
         ) { [weak self] _ in
-            guard let self else { return }
-            ClickyAnalytics.trackOnboardingVideoCompleted()
-            self.onboardingVideoOpacity = 0.0
-            // Wait for the 2s fade-out animation to complete before tearing down
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                ClickyAnalytics.trackOnboardingVideoCompleted()
+                self.onboardingVideoOpacity = 0.0
+                // Wait for the 2s fade-out animation to complete before tearing down
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
                 self.tearDownOnboardingVideo()
                 // After the video disappears, stream in the prompt to try talking
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                    self.startOnboardingPromptStream()
-                }
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                self.startOnboardingPromptStream()
             }
         }
     }
@@ -980,14 +1070,27 @@ final class CompanionManager: ObservableObject {
                 }
 
                 let dimensionInfo = " (image dimensions: \(cursorScreenCapture.screenshotWidthInPixels)x\(cursorScreenCapture.screenshotHeightInPixels) pixels)"
-                let labeledImages = [(data: cursorScreenCapture.imageData, label: cursorScreenCapture.label + dimensionInfo)]
+                let labeledImage = cursorScreenCapture.label + dimensionInfo + "\n\nlook around my screen and find something interesting to point at"
 
-                let (fullResponseText, _) = try await claudeAPI.analyzeImageStreaming(
-                    images: labeledImages,
-                    systemPrompt: Self.onboardingDemoSystemPrompt,
-                    userPrompt: "look around my screen and find something interesting to point at",
-                    onTextChunk: { _ in }
+                // Build LLM message for onboarding demo
+                let onboardingMessages = [
+                    LLMMessage(role: "system", content: Self.onboardingDemoSystemPrompt),
+                    LLMMessage(role: "user", content: labeledImage)
+                ]
+
+                let imageData = [ImageData(data: cursorScreenCapture.imageData, mimeType: "image/jpeg")]
+
+                // Stream the response
+                var fullResponseText = ""
+                let stream = try await llmClient.sendMessage(
+                    messages: onboardingMessages,
+                    includeImages: imageData,
+                    stream: false // Don't need streaming for onboarding demo
                 )
+
+                for try await chunk in stream {
+                    fullResponseText += chunk
+                }
 
                 let parseResult = Self.parsePointingCoordinates(from: fullResponseText)
 

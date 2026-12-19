@@ -1,0 +1,76 @@
+{
+  "version": "2.2",
+  "providers": {
+    "llm": {
+      "openai_compatible": {
+        "name": "OpenAI-compatible LLM",
+        "baseURL": "https://api.apiyi.com/v1",
+        "defaultModel": "qwen4-max",
+        "supportsStreaming": true,
+        "supportsVision": true,
+        "reasoningEffort": "none"
+      },
+      "claude": {
+        "name": "Claude (via Cloudflare Worker)",
+        "baseURL": "https://clicky-companion-api.alanyoung.workers.dev",
+        "defaultModel": "claude-sonnet-4.6",
+        "supportsStreaming": true,
+        "supportsVision": true
+      }
+    },
+    "asr": {
+      "elevenlabs_scribe": {
+        "name": "ElevenLabs Scribe v3",
+        "baseURL": "https://api.elevenlabs.io/v1/speech-to-text",
+        "defaultModel": "scribe_v3",
+        "streaming": false,
+        "sampleRate": 44100
+      },
+      "assemblyai": {
+        "name": "AssemblyAI Streaming",
+        "baseURL": "https://clicky-companion-api.alanyoung.workers.dev/transcribe-token",
+        "defaultModel": "u3-rt-pro",
+        "streaming": true,
+        "sampleRate": 16000
+      },
+      "apple": {
+        "name": "Apple Speech (Local)",
+        "defaultModel": "on-device",
+        "streaming": true
+      }
+    },
+    "tts": {
+      "elevenlabs": {
+        "name": "ElevenLabs",
+        "baseURL": "https://clicky-companion-api.alanyoung.workers.dev/tts",
+        "defaultModel": "eleven_v4",
+        "sampleRate": 24000,
+        "voices": {
+          "english": "21m00Tcm4TlvDq8ikWAM",
+          "cantonese": "kE1gCsuLQByVKF5F08yx",
+          "mandarin": "5eoK8NqMBsMdqUmImHNs"
+        }
+      }
+    }
+  },
+  "defaults": {
+    "llm": "openai_compatible",
+    "asr": "elevenlabs_scribe",
+    "tts": "elevenlabs",
+    "language": "english"
+  },
+  "languages": {
+    "english": {
+      "code": "en-US",
+      "displayName": "English"
+    },
+    "cantonese": {
+      "code": "yue-HK",
+      "displayName": "廣東話"
+    },
+    "mandarin": {
+      "code": "zh-CN",
+      "displayName": "普通话"
+    }
+  }
+}

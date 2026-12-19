@@ -2,46 +2,64 @@
 //  ElevenLabsTTSClient.swift
 //  leanring-buddy
 //
-//  Streams text-to-speech audio from ElevenLabs and plays it back
-//  through the system audio output. Uses the streaming endpoint so
-//  playback begins before the full audio has been generated.
+//  ElevenLabs TTS client using direct API (not Cloudflare Worker proxy)
+//  Based on capco-threatdefend implementation with multi-language support
 //
 
 import AVFoundation
 import Foundation
 
 @MainActor
-final class ElevenLabsTTSClient {
-    private let proxyURL: URL
+final class ElevenLabsTTSClient: BaseTTSClient {
+    private let apiKey: String
+    private let voiceId: String
+    private let model: String
     private let session: URLSession
 
-    /// The audio player for the current TTS playback. Kept alive so the
-    /// audio finishes playing even if the caller doesn't hold a reference.
-    private var audioPlayer: AVAudioPlayer?
-
-    init(proxyURL: String) {
-        self.proxyURL = URL(string: proxyURL)!
+    init(apiKey: String = "", voiceId: String = "21m00Tcm4TlvDq8ikWAM", model: String = "eleven_turbo_v2_5") {
+        self.apiKey = apiKey
+        self.voiceId = voiceId
+        self.model = model
 
         let configuration = URLSessionConfiguration.default
-        configuration.timeoutIntervalForRequest = 30
-        configuration.timeoutIntervalForResource = 60
+        configuration.timeoutIntervalForRequest = 60
+        configuration.timeoutIntervalForResource = 300
         self.session = URLSession(configuration: configuration)
+
+        super.init()
     }
 
-    /// Sends `text` to ElevenLabs TTS and plays the resulting audio.
-    /// Throws on network or decoding errors. Cancellation-safe.
-    func speakText(_ text: String) async throws {
-        var request = URLRequest(url: proxyURL)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("audio/mpeg", forHTTPHeaderField: "Accept")
+    // MARK: - TTSClient Protocol
 
+    override func synthesize(text: String) async throws -> Data {
+        guard !apiKey.isEmpty else {
+            print("❌ ElevenLabs: API key not configured")
+            throw TTSError.connectionFailed
+        }
+
+        print("🔊 ElevenLabs: Synthesizing audio for text: \(text.prefix(50))...")
+        print("🔊 ElevenLabs: Using voice=\(voiceId), model=\(model)")
+
+        // Build request URL
+        let urlString = "https://api.elevenlabs.io/v1/text-to-speech/\(voiceId)"
+        guard let url = URL(string: urlString) else {
+            throw TTSError.connectionFailed
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue(apiKey, forHTTPHeaderField: "xi-api-key")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        // Build request body - voice settings from capco implementation
         let body: [String: Any] = [
             "text": text,
-            "model_id": "eleven_flash_v2_5",
+            "model_id": model,
             "voice_settings": [
-                "stability": 0.5,
-                "similarity_boost": 0.75
+                "stability": 0.35,
+                "similarity_boost": 0.75,
+                "style": 0.0,
+                "use_speaker_boost": true
             ]
         ]
 
@@ -50,32 +68,30 @@ final class ElevenLabsTTSClient {
         let (data, response) = try await session.data(for: request)
 
         guard let httpResponse = response as? HTTPURLResponse else {
-            throw NSError(domain: "ElevenLabsTTS", code: -1,
-                          userInfo: [NSLocalizedDescriptionKey: "Invalid response"])
+            print("❌ ElevenLabs: Invalid response")
+            throw TTSError.connectionFailed
         }
+
+        print("🔊 ElevenLabs: Response status: \(httpResponse.statusCode)")
 
         guard (200...299).contains(httpResponse.statusCode) else {
             let errorBody = String(data: data, encoding: .utf8) ?? "Unknown error"
-            throw NSError(domain: "ElevenLabsTTS", code: httpResponse.statusCode,
-                          userInfo: [NSLocalizedDescriptionKey: "TTS API error (\(httpResponse.statusCode)): \(errorBody)"])
+            print("❌ ElevenLabs: API error (\(httpResponse.statusCode)): \(errorBody)")
+            throw TTSError.synthesisAPIFailure(statusCode: httpResponse.statusCode, message: errorBody)
         }
 
         try Task.checkCancellation()
 
-        let player = try AVAudioPlayer(data: data)
-        self.audioPlayer = player
-        player.play()
-        print("🔊 ElevenLabs TTS: playing \(data.count / 1024)KB audio")
+        print("🔊 ElevenLabs TTS: synthesized \(data.count / 1024)KB audio")
+        return data
     }
 
-    /// Whether TTS audio is currently playing back.
-    var isPlaying: Bool {
-        audioPlayer?.isPlaying ?? false
-    }
+    // MARK: - Legacy Method (for compatibility)
 
-    /// Stops any in-progress playback immediately.
-    func stopPlayback() {
-        audioPlayer?.stop()
-        audioPlayer = nil
+    /// Legacy method that combines synthesis and playback.
+    /// Throws on network or decoding errors. Cancellation-safe.
+    func speakText(_ text: String) async throws {
+        let audioData = try await synthesize(text: text)
+        try await play(audioData: audioData)
     }
 }

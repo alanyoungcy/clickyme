@@ -13,6 +13,7 @@ import SwiftUI
 struct CompanionPanelView: View {
     @ObservedObject var companionManager: CompanionManager
     @State private var emailInput: String = ""
+    @State private var showingSettings = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -29,8 +30,7 @@ struct CompanionPanelView: View {
                 Spacer()
                     .frame(height: 12)
 
-                modelPickerRow
-                    .padding(.horizontal, 16)
+                // Model picker removed - configure in Settings instead
             }
 
             if !companionManager.allPermissionsGranted {
@@ -700,12 +700,12 @@ struct CompanionPanelView: View {
                 Spacer()
 
                 Button(action: {
-                    companionManager.replayOnboarding()
+                    showingSettings = true
                 }) {
                     HStack(spacing: 6) {
-                        Image(systemName: "play.circle")
+                        Image(systemName: "gearshape")
                             .font(.system(size: 11, weight: .medium))
-                        Text("Watch Onboarding Again")
+                        Text("Settings")
                             .font(.system(size: 12, weight: .medium))
                     }
                     .foregroundColor(DS.Colors.textTertiary)
@@ -713,6 +713,9 @@ struct CompanionPanelView: View {
                 .buttonStyle(.plain)
                 .pointerCursor()
             }
+        }
+        .sheet(isPresented: $showingSettings) {
+            SettingsView()
         }
     }
 

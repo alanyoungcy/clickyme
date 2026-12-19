@@ -1,0 +1,96 @@
+{
+  "version": "1.0",
+  "providers": {
+    "llm": {
+      "apiyi_qwen": {
+        "name": "APIYI Qwen4-Max",
+        "baseURL": "https://api.apiyi.com/v1",
+        "defaultModel": "qwen4-max",
+        "supportsStreaming": true,
+        "supportsVision": true,
+        "reasoningEffort": "none"
+      },
+      "claude": {
+        "name": "Claude (via Cloudflare Worker)",
+        "baseURL": "https://clicky-companion-api.alanyoung.workers.dev",
+        "defaultModel": "claude-sonnet-4.6",
+        "supportsStreaming": true,
+        "supportsVision": true
+      }
+    },
+    "asr": {
+      "elevenlabs_realtime": {
+        "name": "ElevenLabs Scribe v3 Live",
+        "baseURL": "wss://api.elevenlabs.io/v1/convai/conversation",
+        "defaultModel": "scribe_v3_live",
+        "streaming": true,
+        "sampleRate": 16000
+      },
+      "apiyi_realtime": {
+        "name": "APIYI Qwen Realtime",
+        "baseURL": "wss://api.apiyi.com/v1/realtime",
+        "defaultModel": "qwen3.5-omni-flash-realtime",
+        "protocol": "baiLian",
+        "streaming": true,
+        "sampleRate": 16000
+      },
+      "assemblyai": {
+        "name": "AssemblyAI Streaming",
+        "baseURL": "https://clicky-companion-api.alanyoung.workers.dev/transcribe-token",
+        "defaultModel": "u3-rt-pro",
+        "streaming": true,
+        "sampleRate": 16000
+      },
+      "apple": {
+        "name": "Apple Speech (Local)",
+        "defaultModel": "on-device",
+        "streaming": true
+      }
+    },
+    "tts": {
+      "elevenlabs": {
+        "name": "ElevenLabs",
+        "baseURL": "https://api.elevenlabs.io/v1/text-to-speech",
+        "defaultModel": "eleven_turbo_v2_5",
+        "sampleRate": 24000,
+        "voices": {
+          "english": "21m00Tcm4TlvDq8ikWAM",
+          "cantonese": "21m00Tcm4TlvDq8ikWAM",
+          "mandarin": "21m00Tcm4TlvDq8ikWAM"
+        }
+      },
+      "apiyi_realtime": {
+        "name": "APIYI Qwen Realtime",
+        "baseURL": "wss://api.apiyi.com/v1/realtime",
+        "defaultModel": "qwen3.5-omni-flash-realtime",
+        "protocol": "baiLian",
+        "sampleRate": 24000,
+        "voices": {
+          "english": "Ethan",
+          "cantonese": "Tina",
+          "mandarin": "Tina"
+        }
+      }
+    }
+  },
+  "defaults": {
+    "llm": "apiyi_qwen",
+    "asr": "elevenlabs_realtime",
+    "tts": "elevenlabs",
+    "language": "english"
+  },
+  "languages": {
+    "english": {
+      "code": "en-US",
+      "displayName": "English"
+    },
+    "cantonese": {
+      "code": "yue-HK",
+      "displayName": "廣東話"
+    },
+    "mandarin": {
+      "code": "zh-CN",
+      "displayName": "普通话"
+    }
+  }
+}

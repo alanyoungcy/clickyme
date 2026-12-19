@@ -31,6 +31,7 @@ protocol BuddyTranscriptionProvider {
 
 enum BuddyTranscriptionProviderFactory {
     private enum PreferredProvider: String {
+        case apiyiRealtime = "apiyi_realtime"
         case assemblyAI = "assemblyai"
         case openAI = "openai"
         case appleSpeech = "apple"
@@ -43,6 +44,18 @@ enum BuddyTranscriptionProviderFactory {
     }
 
     private static func resolveProvider() -> any BuddyTranscriptionProvider {
+        // Use SettingsManager if available, otherwise fall back to Info.plist
+        let settingsManager = SettingsManager.shared
+
+        // Try to create provider from settings
+        let configuredProvider = settingsManager.createASRProvider()
+        if configuredProvider.isConfigured {
+            return configuredProvider
+        }
+
+        print("⚠️ Transcription: Configured provider not available, trying fallbacks")
+
+        // Fall back to legacy Info.plist-based selection
         let preferredProviderRawValue = AppBundleConfiguration
             .stringValue(forKey: "VoiceTranscriptionProvider")?
             .lowercased()
