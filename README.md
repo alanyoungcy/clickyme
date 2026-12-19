@@ -1,75 +1,139 @@
-## Get HeyClicky for Mac and Windows
+# Clicky - Open Source AI Companion
 
-The official app is **[HeyClicky](https://www.heyclicky.com/)**, an AI buddy for Mac and Windows, made by me and the team.
-
-- **Mac:** [download HeyClicky for Mac](https://www.heyclicky.com/for-mac) (macOS 14.2 or later)
-- **Windows:** [download HeyClicky for Windows](https://www.heyclicky.com/for-windows) (Windows 10 and 11)
-
-Those are the only official downloads. Other Windows apps built from this repo are community ports, not made by us.
-
----
-
-Update: April 27, 2026.
-
-Hi there! I'm Farza, the guy that made Clicky.
-
-The existing codebase remains open source. Tinker with it, make it yours, start a company out of it, do whatever you want I don't mind. But, for all the new stuff I'm hacking on, gonna keep it private. To get the latest version, HeyClicky for Mac or Windows, go to [heyclicky.com](https://www.heyclicky.com/).
-
-I also tweeted about this [here](https://x.com/FarzaTV/status/2043402737828962489).
-
-Go crazy with this repo!! It's an MIT license.
-
-# Hi, this is Clicky.
-It's an AI teacher that lives as a buddy next to your cursor. It can see your screen, talk to you, and even point at stuff. Kinda like having a real teacher next to you.
-
-Download HeyClicky for free for [Mac](https://www.heyclicky.com/for-mac) or [Windows](https://www.heyclicky.com/for-windows).
-
-Here's the [original tweet](https://x.com/FarzaTV/status/2041314633978659092) that kinda blew up for a demo for more context.
+An AI teacher that lives as a buddy next to your cursor. It can see your screen, talk to you, and point at stuff. Built for macOS with native Swift.
 
 ![Clicky — an ai buddy that lives on your mac](clicky-demo.gif)
 
-This is the open-source version of Clicky for those that want to hack on it, build their own features, or just see how it works under the hood.
+## 🎉 Get the Official App
 
-## Get started with Claude Code
+The official app is **[HeyClicky](https://www.heyclicky.com/)** — available for Mac and Windows with the latest features.
 
-The fastest way to get this running is with [Claude Code](https://docs.anthropic.com/en/docs/claude-code).
+- **Mac:** [Download HeyClicky for Mac](https://www.heyclicky.com/for-mac) (macOS 14.2+)
+- **Windows:** [Download HeyClicky for Windows](https://www.heyclicky.com/for-windows)
 
-Once you get Claude running, paste this:
+This open-source version is for developers who want to hack on it, build custom features, or learn how it works. MIT licensed — do whatever you want with it.
 
+---
+
+## ✨ What's New in This Fork
+
+This fork adds powerful new features for flexibility and ease of use:
+
+### 🎛️ **Settings UI**
+- Native macOS settings interface
+- Configure LLM, ASR, and TTS providers in-app
+- Secure API key storage in Keychain
+- Live reload without app restart
+- Test connections before saving
+
+### 🌐 **OpenAI-Compatible LLM Support**
+- Support for any OpenAI-compatible API (agiplan.dev, local models, etc.)
+- Automatic model routing with `auto`, `auto-fast`, `auto-max`
+- Vision support with screenshot context
+- Streaming responses with SSE
+
+### 🎤 **Enhanced Speech Recognition**
+- ElevenLabs Scribe v3 batch transcription
+- Multi-language support (Cantonese, English, etc.)
+- Realtime and batch transcription modes
+- AssemblyAI integration
+
+### 🔧 **Developer Experience**
+- Organized codebase (AI/, Managers/, Protocols/, Views/)
+- Comprehensive debug logging
+- JSON-based provider configuration
+- Fixed 13+ Swift concurrency warnings
+- Modern async/await patterns
+
+---
+
+## 🚀 Quick Start
+
+### Two Setup Options
+
+**Option A: Direct API Integration** (Recommended - Simpler)
+- Configure API keys directly in the app via Settings UI
+- No Cloudflare Worker needed
+- Perfect for development and personal use
+
+**Option B: Cloudflare Worker Proxy** (Original Method)
+- API keys stored in Cloudflare Worker
+- More secure for distributed apps
+- Recommended for production deployments
+
+---
+
+## 📋 Prerequisites
+
+### Common Requirements
+- **macOS 14.2+** (for ScreenCaptureKit)
+- **Xcode 15+**
+- API keys from at least one of:
+  - [agiplan.dev](https://agiplan.dev) (Recommended - supports multiple models)
+  - [Anthropic](https://console.anthropic.com) (Claude)
+  - [OpenAI](https://platform.openai.com)
+  - [ElevenLabs](https://elevenlabs.io) (TTS + Transcription)
+  - [AssemblyAI](https://www.assemblyai.com) (Transcription)
+
+### For Worker Proxy Setup (Option B)
+- **Node.js 18+**
+- [Cloudflare](https://cloudflare.com) account (free tier works)
+
+---
+
+## 🎯 Setup: Direct API Integration (Recommended)
+
+### 1. Clone and Open Project
+
+```bash
+git clone https://github.com/YOUR-USERNAME/clicky.git
+cd clicky
+open leanring-buddy.xcodeproj
 ```
-Hi Claude.
 
-Clone https://github.com/farzaa/clicky.git into my current directory.
+### 2. Configure in Xcode
 
-Then read the CLAUDE.md. I want to get Clicky running locally on my Mac.
+1. Select the `leanring-buddy` scheme
+2. Set your signing team under **Signing & Capabilities**
+3. Build and run (**Cmd + R**)
 
-Help me set up everything — the Cloudflare Worker with my own API keys, the proxy URLs, and getting it building in Xcode. Walk me through it.
-```
+### 3. Configure via Settings UI
 
-That's it. It'll clone the repo, read the docs, and walk you through the whole setup. Once you're running you can just keep talking to it — build features, fix bugs, whatever. Go crazy.
+1. Click the **Clicky icon** in menu bar
+2. Click **⚙️ Settings**
+3. Configure your providers:
 
-## Manual setup
+**LLM Configuration:**
+- Base URL: `https://agiplan.dev/v1`
+- Model: `auto-fast` (or `auto`, `auto-max`)
+- API Key: Your agiplan.dev API key
 
-If you want to do it yourself, here's the deal.
+**Speech Recognition:**
+- Provider: ElevenLabs Scribe (Cantonese) or AssemblyAI
+- API Key: Your ElevenLabs or AssemblyAI key
 
-### Prerequisites
+**Text-to-Speech:**
+- Provider: ElevenLabs
+- Voice ID: Your preferred voice ID
+- API Key: Your ElevenLabs key
 
-- macOS 14.2+ (for ScreenCaptureKit)
-- Xcode 15+
-- Node.js 18+ (for the Cloudflare Worker)
-- A [Cloudflare](https://cloudflare.com) account (free tier works)
-- API keys for: [Anthropic](https://console.anthropic.com), [AssemblyAI](https://www.assemblyai.com), [ElevenLabs](https://elevenlabs.io)
+4. Click **Test Connection** to verify
+5. Click **Save**
 
-### 1. Set up the Cloudflare Worker
+Done! Try push-to-talk with **Control + Option**.
 
-The Worker is a tiny proxy that holds your API keys. The app talks to the Worker, the Worker talks to the APIs. This way your keys never ship in the app binary.
+---
+
+## 🛠️ Setup: Worker Proxy (Original Method)
+
+### 1. Set Up Cloudflare Worker
 
 ```bash
 cd worker
 npm install
 ```
 
-Now add your secrets. Wrangler will prompt you to paste each one:
+Add your API keys as secrets:
 
 ```bash
 npx wrangler secret put ANTHROPIC_API_KEY
@@ -77,97 +141,292 @@ npx wrangler secret put ASSEMBLYAI_API_KEY
 npx wrangler secret put ELEVENLABS_API_KEY
 ```
 
-For the ElevenLabs voice ID, open `wrangler.toml` and set it there (it's not sensitive):
+Configure voice in `wrangler.toml`:
 
 ```toml
 [vars]
 ELEVENLABS_VOICE_ID = "your-voice-id-here"
 ```
 
-Deploy it:
+Deploy:
 
 ```bash
 npx wrangler deploy
 ```
 
-It'll give you a URL like `https://your-worker-name.your-subdomain.workers.dev`. Copy that.
+Copy your Worker URL (e.g., `https://your-worker.workers.dev`)
 
-### 2. Run the Worker locally (for development)
+### 2. Update Proxy URLs in Code
 
-If you want to test changes to the Worker without deploying:
-
-```bash
-cd worker
-npx wrangler dev
-```
-
-This starts a local server (usually `http://localhost:8787`) that behaves exactly like the deployed Worker. You'll need to create a `.dev.vars` file in the `worker/` directory with your keys:
-
-```
-ANTHROPIC_API_KEY=sk-ant-...
-ASSEMBLYAI_API_KEY=...
-ELEVENLABS_API_KEY=...
-ELEVENLABS_VOICE_ID=...
-```
-
-Then update the proxy URLs in the Swift code to point to `http://localhost:8787` instead of the deployed Worker URL while developing. Grep for `clicky-proxy` to find them all.
-
-### 3. Update the proxy URLs in the app
-
-The app has the Worker URL hardcoded in a few places. Search for `your-worker-name.your-subdomain.workers.dev` and replace it with your Worker URL:
+Replace `clicky-proxy` with your Worker URL:
 
 ```bash
 grep -r "clicky-proxy" leanring-buddy/
 ```
 
-You'll find it in:
-- `CompanionManager.swift` — Claude chat + ElevenLabs TTS
-- `AssemblyAIStreamingTranscriptionProvider.swift` — AssemblyAI token endpoint
+Update in:
+- `CompanionManager.swift`
+- `AssemblyAIStreamingTranscriptionProvider.swift`
 
-### 4. Open in Xcode and run
+### 3. Build and Run
 
 ```bash
 open leanring-buddy.xcodeproj
 ```
 
-In Xcode:
-1. Select the `leanring-buddy` scheme (yes, the typo is intentional, long story)
-2. Set your signing team under Signing & Capabilities
-3. Hit **Cmd + R** to build and run
+Build and run in Xcode (**Cmd + R**)
 
-The app will appear in your menu bar (not the dock). Click the icon to open the panel, grant the permissions it asks for, and you're good.
+---
 
-### Permissions the app needs
+## 🔐 Permissions Required
 
-- **Microphone** — for push-to-talk voice capture
-- **Accessibility** — for the global keyboard shortcut (Control + Option)
-- **Screen Recording** — for taking screenshots when you use the hotkey
-- **Screen Content** — for ScreenCaptureKit access
+The app will request these permissions on first launch:
 
-## Architecture
+- **Microphone** — Voice capture for push-to-talk
+- **Accessibility** — Global keyboard shortcut (Control + Option)
+- **Screen Recording** — Screenshot capture for visual context
+- **Screen Content** — ScreenCaptureKit API access
 
-If you want the full technical breakdown, read `CLAUDE.md`. But here's the short version:
+Grant all permissions for full functionality.
 
-**Menu bar app** (no dock icon) with two `NSPanel` windows — one for the control panel dropdown, one for the full-screen transparent cursor overlay. Push-to-talk streams audio over a websocket to AssemblyAI, sends the transcript + screenshot to Claude via streaming SSE, and plays the response through ElevenLabs TTS. Claude can embed `[POINT:x,y:label:screenN]` tags in its responses to make the cursor fly to specific UI elements across multiple monitors. All three APIs are proxied through a Cloudflare Worker.
+---
 
-## Project structure
+## 🎮 Usage
+
+### Push-to-Talk
+1. Hold **Control + Option**
+2. Speak your question or request
+3. Release when done
+4. Clicky transcribes, analyzes your screen, and responds
+
+### Element Pointing
+Clicky can point at UI elements! Just ask:
+- "What's this button for?"
+- "Read the first headline"
+- "Explain this error message"
+
+Clicky will fly to the element and explain it.
+
+### Settings
+Click **⚙️ Settings** to:
+- Change LLM provider/model
+- Switch transcription provider
+- Update API keys
+- Test connections
+
+---
+
+## 📁 Project Structure
 
 ```
-leanring-buddy/          # Swift source (yes, the typo stays)
-  CompanionManager.swift    # Central state machine
-  CompanionPanelView.swift  # Menu bar panel UI
-  ClaudeAPI.swift           # Claude streaming client
-  ElevenLabsTTSClient.swift # Text-to-speech playback
-  OverlayWindow.swift       # Blue cursor overlay
-  AssemblyAI*.swift         # Real-time transcription
-  BuddyDictation*.swift     # Push-to-talk pipeline
-worker/                  # Cloudflare Worker proxy
-  src/index.ts              # Three routes: /chat, /tts, /transcribe-token
-CLAUDE.md                # Full architecture doc (agents read this)
+leanring-buddy/                   # Swift source (typo intentional)
+├── AI/                          # AI provider implementations
+│   ├── APIYILLMClient.swift       # OpenAI-compatible LLM client
+│   ├── ElevenLabsScribeBatchProvider.swift
+│   ├── ElevenLabsRealtimeASRProvider.swift
+│   └── ClaudeAPIClient.swift      # Direct Claude integration
+├── Managers/
+│   └── SettingsManager.swift      # Settings & provider management
+├── ViewModels/
+│   └── SettingsViewModel.swift    # Settings UI logic
+├── Views/
+│   └── SettingsView.swift         # Native settings interface
+├── Protocols/
+│   ├── LLMClient.swift            # LLM provider protocol
+│   └── TTSClient.swift            # TTS provider protocol
+├── Utilities/
+│   ├── KeychainHelper.swift       # Secure key storage
+│   └── RealtimeProtocolHelper.swift
+├── Config/
+│   └── Providers.json             # Provider configuration
+├── CompanionManager.swift         # Central state machine
+├── CompanionPanelView.swift       # Menu bar panel UI
+├── OverlayWindow.swift            # Blue cursor overlay
+└── BuddyDictationManager.swift    # Push-to-talk pipeline
+
+worker/                          # Cloudflare Worker proxy (optional)
+├── src/index.ts                   # Proxy routes
+└── wrangler.toml                  # Worker config
+
+CLAUDE.md                        # Full architecture guide
+BUILD_GUIDE.md                   # Build troubleshooting
+SETTINGS_IMPLEMENTATION.md       # Settings UI guide
 ```
 
-## Contributing
+---
 
-PRs welcome. If you're using Claude Code, it already knows the codebase — just tell it what you want to build and point it at `CLAUDE.md`.
+## 🏗️ Architecture
 
-Got feedback? DM me on X [@farzatv](https://x.com/farzatv).
+### Core Components
+
+**Menu Bar App**
+- No dock icon, lives in menu bar
+- Two `NSPanel` windows: control panel + transparent overlay
+- Global keyboard shortcut for push-to-talk
+
+**Voice Pipeline**
+1. Push-to-talk captures audio
+2. ElevenLabs Scribe or AssemblyAI transcribes
+3. Screenshot captured via ScreenCaptureKit
+4. LLM receives transcript + images
+5. Response streamed back via SSE
+6. ElevenLabs TTS plays audio response
+
+**Element Pointing**
+- LLM embeds `[POINT:x,y:label:screenN]` tags
+- Overlay window animates cursor to coordinates
+- Works across multiple monitors
+- Returns to cursor after pointing
+
+### Provider System
+
+Flexible provider architecture supports:
+- **LLM:** OpenAI-compatible APIs, Claude, local models
+- **ASR:** ElevenLabs Scribe, AssemblyAI, Apple Speech
+- **TTS:** ElevenLabs, Apple TTS (fallback)
+
+Configuration via JSON + Settings UI for easy customization.
+
+---
+
+## 🔧 Development
+
+### Using Claude Code
+
+Fastest way to contribute:
+
+```
+Hi Claude,
+
+I want to add [feature] to Clicky. Read CLAUDE.md and 
+SETTINGS_IMPLEMENTATION.md, then help me implement it.
+```
+
+Claude Code knows the codebase and can walk you through changes.
+
+### Local Development
+
+**Run with live reload:**
+```bash
+# In Xcode: Cmd + R
+# Make changes and rebuild
+```
+
+**Debug logging:**
+- Look for `🎯`, `🎙️`, `🧠`, `🔊` prefixed logs in Console.app
+- Request/response logging enabled by default
+
+**Test API connections:**
+- Use Settings UI → Test Connection
+- Or manually via curl (see `SETTINGS_IMPLEMENTATION.md`)
+
+---
+
+## 🐛 Troubleshooting
+
+### "LLM API error (400): upstream_rejected_request"
+
+**Cause:** Using specific model names that require Prism routing
+
+**Solution:** Use `auto`, `auto-fast`, or `auto-max` model names for agiplan.dev
+
+### Empty transcriptions from ElevenLabs Scribe
+
+**Cause:** API key not configured or invalid
+
+**Solution:** 
+1. Open Settings
+2. Add valid ElevenLabs API key
+3. Click Save
+4. Restart app
+
+### "Cannot find 'SettingsManager' in scope"
+
+**Cause:** Files not added to Xcode project target
+
+**Solution:**
+1. Right-click file in Project Navigator
+2. File Inspector → Target Membership
+3. Check `leanring-buddy` target
+
+### Build errors after pulling changes
+
+**Solution:**
+```bash
+# Clean build folder
+Cmd + Shift + K in Xcode
+
+# Delete derived data
+rm -rf ~/Library/Developer/Xcode/DerivedData
+
+# Rebuild
+Cmd + B
+```
+
+See `BUILD_GUIDE.md` for more troubleshooting.
+
+---
+
+## 📚 Documentation
+
+- **CLAUDE.md** — Full architecture for AI agents
+- **BUILD_GUIDE.md** — Build troubleshooting
+- **SETTINGS_IMPLEMENTATION.md** — Settings UI guide
+- **ALL_FIXES_APPLIED.md** — Bug fixes reference
+- **ALL_WARNINGS_FIXED.md** — Warning resolutions
+
+---
+
+## 🤝 Contributing
+
+PRs welcome! This is a learning project — experiment freely.
+
+**Using Claude Code?** It already knows the codebase:
+
+```
+Read CLAUDE.md and help me implement [feature]
+```
+
+**Found a bug?** Open an issue or submit a PR.
+
+**Want to chat?** DM [@farzatv](https://x.com/farzatv) on X.
+
+---
+
+## 📄 License
+
+MIT License - see LICENSE file.
+
+Do whatever you want with this code. Build something cool, start a company, make it yours.
+
+---
+
+## 🙏 Credits
+
+**Original Creator:** [@farzatv](https://x.com/farzatv)
+
+**This Fork Enhancements:**
+- Settings UI implementation
+- OpenAI-compatible LLM support
+- Enhanced provider system
+- Bug fixes and improvements
+
+**Built With:**
+- Swift + SwiftUI
+- ScreenCaptureKit
+- Anthropic Claude
+- ElevenLabs
+- AssemblyAI
+- agiplan.dev
+
+---
+
+## 🔗 Links
+
+- **Official App:** [heyclicky.com](https://www.heyclicky.com/)
+- **Original Tweet:** [Demo video](https://x.com/FarzaTV/status/2041314633978659092)
+- **Announcement:** [Open source notice](https://x.com/FarzaTV/status/2043402737828962489)
+
+---
+
+**Happy hacking!** 🚀
