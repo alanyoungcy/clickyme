@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" width="1000" height="400" role="img" aria-labelledby="title desc">
+  <title id="title">Clickme wordmark</title>
+  <desc id="desc">The Clickme cursor character beside the word Clickme.</desc>
+  <defs>
+    <linearGradient id="cursor" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#79D2FF"/>
+      <stop offset="0.42" stop-color="#3A9BFF"/>
+      <stop offset="1" stop-color="#1E63D8"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3A9BFF"/>
+      <stop offset="1" stop-color="#8FE3FF"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(-40 -30) scale(0.75)">
+    <g fill="none" stroke="url(#wave)" stroke-linecap="round" opacity="0.92">
+      <path d="M392 178 Q414 209 392 240" stroke-width="12"/>
+      <path d="M422 164 Q450 209 422 254" stroke-width="10" opacity="0.78"/>
+      <path d="M452 150 Q486 209 452 268" stroke-width="8" opacity="0.55"/>
+    </g>
+    <path d="M96 96 L209 368 L249 250 L368 209 Z" transform="translate(6 9)" fill="#1E63D8" opacity="0.22" stroke="#1E63D8" stroke-width="20" stroke-linejoin="round"/>
+    <path d="M96 96 L209 368 L249 250 L368 209 Z" fill="url(#cursor)" stroke="url(#cursor)" stroke-width="22" stroke-linejoin="round"/>
+    <ellipse cx="182" cy="168" rx="72" ry="24" transform="rotate(24 182 168)" fill="#FFFFFF" opacity="0.13"/>
+    <ellipse cx="155" cy="232" rx="18" ry="10" fill="#FF8FA8" opacity="0.50"/>
+    <ellipse cx="268" cy="222" rx="18" ry="10" fill="#FF8FA8" opacity="0.50"/>
+    <ellipse cx="180" cy="205" rx="15" ry="20" fill="#FFFFFF"/>
+    <ellipse cx="240" cy="195" rx="15" ry="20" fill="#FFFFFF"/>
+    <circle cx="184" cy="208" r="8.5" fill="#0A1A30"/>
+    <circle cx="244" cy="198" r="8.5" fill="#0A1A30"/>
+    <circle cx="181" cy="204" r="3.2" fill="#FFFFFF"/>
+    <circle cx="241" cy="194" r="3.2" fill="#FFFFFF"/>
+    <path d="M198 242 Q220 268 242 238" fill="none" stroke="#0A1A30" stroke-width="7" stroke-linecap="round"/>
+  </g>
+
+  <text x="352" y="228" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'Helvetica Neue', sans-serif" font-size="152" font-weight="700" letter-spacing="-6" fill="#2E86FF">Clickme</text>
+  <text x="358" y="282" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'Helvetica Neue', sans-serif" font-size="34" font-weight="500" letter-spacing="1.5" fill="#2E86FF" opacity="0.65">VOICE CONTROL FOR YOUR MAC</text>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="title desc">
+  <title id="title">Clickme menu bar icon</title>
+  <desc id="desc">Monochrome cursor and sound waves for use as a macOS menu bar template image.</desc>
+  <g fill="#000000" stroke="#000000" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M12 12 L27 46 L32 32 L46 27 Z" stroke-width="3"/>
+    <path d="M50 21 Q54 27 50 33" fill="none" stroke-width="2.6"/>
+    <path d="M55 17 Q61 27 55 37" fill="none" stroke-width="2.2"/>
+  </g>
+</svg>

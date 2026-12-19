@@ -14,22 +14,28 @@ protocol LLMClient {
     ///   - messages: Conversation history
     ///   - includeImages: Optional images to include (for vision models)
     ///   - stream: Whether to stream the response
+    ///   - tools: Optional tools the LLM can call
     /// - Returns: AsyncThrowingStream of response text chunks
     func sendMessage(
         messages: [LLMMessage],
         includeImages: [ImageData]?,
-        stream: Bool
+        stream: Bool,
+        tools: [[String: Any]]?
     ) async throws -> AsyncThrowingStream<String, Error>
 }
 
 /// Message structure for LLM conversations
 struct LLMMessage {
-    let role: String // "system", "user", "assistant"
+    let role: String // "system", "user", "assistant", "tool"
     let content: String
+    var name: String? = nil // Optional: tool name for tool messages
+    var toolCallId: String? = nil // Optional: tool call ID for tool results
 
-    init(role: String, content: String) {
+    init(role: String, content: String, name: String? = nil, toolCallId: String? = nil) {
         self.role = role
         self.content = content
+        self.name = name
+        self.toolCallId = toolCallId
     }
 }
 

@@ -10,6 +10,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var viewModel = SettingsViewModel()
+    @ObservedObject private var notchManager = NotchManager.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -35,6 +36,7 @@ struct SettingsView: View {
             // Content
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
+                    displaySection
                     llmSection
                     testSection
                     examplesSection
@@ -80,6 +82,41 @@ struct SettingsView: View {
             .padding()
         }
         .frame(width: 600, height: 550)
+    }
+
+    // MARK: - Display Section
+
+    private var displaySection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Display")
+                .font(.headline)
+
+            if NotchDetector.hasNotch() {
+                Toggle(isOn: $notchManager.isNotchModeEnabled) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Notch Mode")
+                            .font(.subheadline)
+                        Text("Show Clicky in the MacBook notch area")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                .toggleStyle(.switch)
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "laptopcomputer")
+                            .foregroundColor(.secondary)
+                        Text("Notch Mode")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                    }
+                    Text("Notch mode is only available on MacBook Pro models with a notch")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
     }
 
     private var llmSection: some View {

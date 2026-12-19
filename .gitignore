@@ -6,3 +6,21 @@ build/
 releases/
 .claude/
 coding-plans/
+
+# Credentials & Secrets
+.env
+.env.*
+*.secret
+*.key
+credentials.*
+secrets.*
+**/secrets/
+**/credentials/
+
+# IDE
+.vscode/
+.idea/
+
+# macOS
+.AppleDouble
+.LSOverride

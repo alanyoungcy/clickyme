@@ -14,6 +14,9 @@ struct CompanionPanelView: View {
     @ObservedObject var companionManager: CompanionManager
     @State private var emailInput: String = ""
     @State private var showingSettings = false
+    @State private var textInput: String = ""
+    @FocusState private var isTextFieldFocused: Bool
+    @State private var showingHistory = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -21,6 +24,12 @@ struct CompanionPanelView: View {
             Divider()
                 .background(DS.Colors.borderSubtle)
                 .padding(.horizontal, 16)
+
+            // Chat conversation view
+            if companionManager.hasCompletedOnboarding && companionManager.allPermissionsGranted {
+                conversationView
+                    .frame(height: 300)
+            }
 
             permissionsCopySection
                 .padding(.top, 16)
@@ -49,18 +58,21 @@ struct CompanionPanelView: View {
                     .padding(.horizontal, 16)
             }
 
-            // Show Clicky toggle — hidden for now
-            // if companionManager.hasCompletedOnboarding && companionManager.allPermissionsGranted {
-            //     Spacer()
-            //         .frame(height: 16)
-            //
-            //     showClickyCursorToggleRow
-            //         .padding(.horizontal, 16)
-            // }
-
             if companionManager.hasCompletedOnboarding && companionManager.allPermissionsGranted {
                 Spacer()
                     .frame(height: 16)
+
+                computerControlToggleRow
+                    .padding(.horizontal, 16)
+
+                Spacer()
+                    .frame(height: 12)
+
+                textInputRow
+                    .padding(.horizontal, 16)
+
+                Spacer()
+                    .frame(height: 12)
 
                 dmFarzaButton
                     .padding(.horizontal, 16)
@@ -79,6 +91,84 @@ struct CompanionPanelView: View {
         }
         .frame(width: 320)
         .background(panelBackground)
+        .sheet(isPresented: $showingSettings) {
+            NavigableSettingsView()
+        }
+    }
+
+    // MARK: - Conversation View
+
+    private var conversationView: some View {
+        ScrollView {
+            ScrollViewReader { proxy in
+                VStack(alignment: .leading, spacing: 12) {
+                    if let currentConversation = ConversationHistoryManager.shared.currentConversation {
+                        ForEach(currentConversation.messages) { message in
+                            messageRow(message)
+                                .id(message.id)
+                        }
+                    } else {
+                        emptyConversationState
+                    }
+                }
+                .padding(16)
+                .onChange(of: ConversationHistoryManager.shared.currentConversation?.messages.count) { _ in
+                    if let lastMessage = ConversationHistoryManager.shared.currentConversation?.messages.last {
+                        withAnimation {
+                            proxy.scrollTo(lastMessage.id, anchor: .bottom)
+                        }
+                    }
+                }
+            }
+        }
+        .background(Color.black.opacity(0.3))
+    }
+
+    private func messageRow(_ message: ConversationMessage) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            if message.role == .user {
+                Spacer()
+            }
+
+            VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 4) {
+                Text(message.content)
+                    .font(.system(size: 13))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(message.role == .user ? DS.Colors.accent : Color.white.opacity(0.1))
+                    )
+                    .frame(maxWidth: 240, alignment: message.role == .user ? .trailing : .leading)
+
+                Text(message.timestamp.formatted(date: .omitted, time: .shortened))
+                    .font(.system(size: 9))
+                    .foregroundColor(DS.Colors.textTertiary)
+            }
+
+            if message.role == .assistant {
+                Spacer()
+            }
+        }
+    }
+
+    private var emptyConversationState: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "bubble.left.and.bubble.right")
+                .font(.system(size: 32))
+                .foregroundColor(DS.Colors.textTertiary.opacity(0.5))
+
+            Text("Start a conversation")
+                .font(.system(size: 13))
+                .foregroundColor(DS.Colors.textSecondary)
+
+            Text("Type below or use ⌃⌥ to speak")
+                .font(.system(size: 11))
+                .foregroundColor(DS.Colors.textTertiary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding()
     }
 
     // MARK: - Header
@@ -574,6 +664,44 @@ struct CompanionPanelView: View {
         .padding(.vertical, 4)
     }
 
+    private var computerControlToggleRow: some View {
+        HStack {
+            HStack(spacing: 8) {
+                Image(systemName: "computermouse.fill")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(DS.Colors.textTertiary)
+                    .frame(width: 16)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Computer Control")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(DS.Colors.textSecondary)
+                    Text("Let Clicky click, type, and open apps")
+                        .font(.system(size: 10))
+                        .foregroundColor(DS.Colors.textTertiary)
+                }
+            }
+
+            Spacer()
+
+            Toggle("", isOn: $companionManager.isComputerControlEnabled)
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .tint(DS.Colors.accent)
+                .scaleEffect(0.8)
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .background(
+            RoundedRectangle(cornerRadius: DS.CornerRadius.medium, style: .continuous)
+                .fill(Color.white.opacity(0.04))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: DS.CornerRadius.medium, style: .continuous)
+                .stroke(DS.Colors.borderSubtle, lineWidth: 0.5)
+        )
+    }
+
     private var speechToTextProviderRow: some View {
         HStack {
             HStack(spacing: 8) {
@@ -759,6 +887,70 @@ struct CompanionPanelView: View {
         case .responding:
             return "Responding"
         }
+    }
+
+    // MARK: - Text Input Row
+
+    private var textInputRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "text.bubble.fill")
+                    .font(.system(size: 12))
+                    .foregroundColor(DS.Colors.accent)
+
+                Text("Type to Clicky")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(DS.Colors.textSecondary)
+            }
+
+            HStack(spacing: 8) {
+                TextField("Ask me anything...", text: $textInput)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+                    .foregroundColor(DS.Colors.textPrimary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(Color.white.opacity(0.05))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(isTextFieldFocused ? DS.Colors.accent : Color.white.opacity(0.1), lineWidth: 1)
+                    )
+                    .focused($isTextFieldFocused)
+                    .onSubmit {
+                        submitTextInput()
+                    }
+
+                Button(action: submitTextInput) {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.system(size: 24))
+                        .foregroundColor(textInput.isEmpty ? DS.Colors.textTertiary : DS.Colors.accent)
+                }
+                .buttonStyle(.plain)
+                .pointerCursor()
+                .disabled(textInput.isEmpty)
+            }
+
+            Text("Or use ⌃⌥ for voice")
+                .font(.system(size: 10))
+                .foregroundColor(DS.Colors.textTertiary)
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 12)
+                .fill(Color.white.opacity(0.03))
+        )
+    }
+
+    private func submitTextInput() {
+        let trimmedText = textInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedText.isEmpty else { return }
+
+        companionManager.handleTextInput(trimmedText)
+        textInput = ""
+        isTextFieldFocused = false
     }
 
 }

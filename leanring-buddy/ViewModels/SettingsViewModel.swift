@@ -69,7 +69,7 @@ class SettingsViewModel: ObservableObject {
 
         do {
             // Create a test LLM client with current settings
-            let testClient = APIYILLMClient(
+            let testClient = GeneralLLMClient(
                 baseURL: baseURL,
                 model: model,
                 apiKey: apiKey,

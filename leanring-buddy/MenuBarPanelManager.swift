@@ -45,9 +45,7 @@ final class MenuBarPanelManager: NSObject {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in
-                self?.hidePanel()
-            }
+            self?.hidePanel()
         }
     }
 

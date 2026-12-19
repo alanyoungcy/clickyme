@@ -549,6 +549,8 @@ final class BuddyDictationManager: NSObject, ObservableObject {
         let inputNode = audioEngine.inputNode
         let inputFormat = inputNode.outputFormat(forBus: 0)
 
+        print("🎤 Audio format: sampleRate=\(inputFormat.sampleRate), channels=\(inputFormat.channelCount), format=\(inputFormat.commonFormat.rawValue)")
+
         inputNode.removeTap(onBus: 0)
         inputNode.installTap(onBus: 0, bufferSize: 1024, format: inputFormat) { [weak self] buffer, _ in
             self?.activeTranscriptionSession?.appendAudioBuffer(buffer)

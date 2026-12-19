@@ -42,6 +42,10 @@ final class CompanionAppDelegate: NSObject, NSApplicationDelegate {
         ClickyAnalytics.configure()
         ClickyAnalytics.trackAppOpened()
 
+        // Initialize NotchManager (auto-detects and sets up notch window if available)
+        // TODO: Temporarily disabled due to SwiftUI constraint issues - will fix in next update
+        // NotchManager.shared.setupNotchWindow()
+
         menuBarPanelManager = MenuBarPanelManager(companionManager: companionManager)
         companionManager.start()
         // Auto-open the panel if the user still needs to do something:

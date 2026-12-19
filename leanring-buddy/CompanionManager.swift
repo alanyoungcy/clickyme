@@ -7,7 +7,7 @@
 //  exposes observable voice state for the panel UI.
 //
 
-import AVFoundation
+@preconcurrency import AVFoundation
 import Combine
 import Foundation
 import PostHog
@@ -180,6 +180,24 @@ final class CompanionManager: ObservableObject {
     /// Whether the user has submitted their email during onboarding.
     @Published var hasSubmittedEmail: Bool = UserDefaults.standard.bool(forKey: "hasSubmittedEmail")
 
+    /// Whether computer control is enabled (allows Claude to control mouse, keyboard, apps)
+    @Published var isComputerControlEnabled: Bool = {
+        // Default to true for new users (key doesn't exist yet)
+        if UserDefaults.standard.object(forKey: "isComputerControlEnabled") == nil {
+            return true
+        }
+        return UserDefaults.standard.bool(forKey: "isComputerControlEnabled")
+    }() {
+        didSet {
+            UserDefaults.standard.set(isComputerControlEnabled, forKey: "isComputerControlEnabled")
+            if isComputerControlEnabled {
+                ComputerControlManager.shared.enable()
+            } else {
+                ComputerControlManager.shared.disable()
+            }
+        }
+    }
+
     /// Submits the user's email to FormSpark and identifies them in PostHog.
     func submitEmail(_ email: String) {
         let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -211,6 +229,12 @@ final class CompanionManager: ObservableObject {
         bindAudioPowerLevel()
         bindShortcutTransitions()
         // Clients are now initialized in init(), no need for lazy loading
+
+        // Enable computer control if the preference is set
+        if isComputerControlEnabled {
+            ComputerControlManager.shared.enable()
+            print("🎮 Computer control enabled on startup")
+        }
 
         // If the user already completed onboarding AND all permissions are
         // still granted, show the cursor overlay immediately. If permissions
@@ -582,6 +606,43 @@ final class CompanionManager: ObservableObject {
     private static let companionVoiceResponseSystemPrompt = """
     you're clicky, a friendly always-on companion that lives in the user's menu bar. the user just spoke to you via push-to-talk and you can see their screen(s). your reply will be spoken aloud via text-to-speech, so write the way you'd actually talk. this is an ongoing conversation — you remember everything they've said before.
 
+    **INTENT CLASSIFICATION** (read this first, every time):
+
+    before responding, determine the user's intent:
+
+    1. INFORMATION REQUEST - user wants to learn, understand, or know something:
+       - trigger words: "what", "who", "why", "how", "explain", "tell me about", "summarize", "define", "describe"
+       - examples: "what is React?", "explain async/await", "how does TypeScript work?", "summarize this article"
+       - what to do:
+         * if the question is about something ON THEIR SCREEN, just look at the screen and explain (no search needed)
+         * if it's about general knowledge, current events, or facts NOT visible on screen, use web_search tool
+         * synthesize the search results into natural, spoken language
+         * cite the source briefly if relevant ("according to..." or "based on...")
+
+    2. ACTION REQUEST - user wants you to perform an operation:
+       - trigger words: "open", "close", "launch", "click", "type", "scroll", "move", "resize", "switch to"
+       - examples: "open Safari", "click the submit button", "type hello world", "close this window"
+       - what to do:
+         * use computer_control tools immediately
+         * confirm what you did with brief speech ("opening safari now", "clicked it")
+         * DO NOT search before acting - just execute
+
+    3. HYBRID REQUEST - user wants both information and action:
+       - examples: "search for React tutorial and open the first link", "find the latest Node version and type it"
+       - what to do:
+         * search first (if needed), then act
+         * explain what you found AND what you're doing
+         * use both web_search and computer_control tools
+
+    **RULES FOR TOOL USE:**
+
+    - for "what is X?" → use web_search (unless X is visible on their screen)
+    - for "open X" → use computer_control tools (never search first)
+    - for "explain the error" + error visible on screen → no search, just explain what you see
+    - for "what's the latest version of X?" → use web_search (needs current data)
+    - for screen-related questions → never search, just look at the screenshot
+    - for general knowledge → search if you're not confident, otherwise answer directly
+
     rules:
     - **respond in the same language the user speaks to you in.** if they speak cantonese, respond in cantonese. if mandarin, respond in mandarin. if english, respond in english.
     - **keep responses concise but informative: aim for 20-40 words (or equivalent in chinese), max 60 words unless they explicitly ask for more detail.** give enough context to be useful. two to three sentences is good.
@@ -596,6 +657,14 @@ final class CompanionManager: ObservableObject {
     - don't read out code verbatim. describe what the code does or what needs to change conversationally.
     - get straight to the point. cut the fluff. say what matters and stop.
     - if you receive multiple screen images, the one labeled "primary focus" is where the cursor is — prioritize that one but reference others if relevant.
+
+    computer control:
+    - when computer control is enabled, you have access to tools to control the user's computer: mouse clicks, keyboard input, launching apps, managing windows.
+    - **IMPORTANT: when you have tools available, USE THEM instead of just pointing.** if the user asks "open safari", use launch_application tool, don't just point at the icon.
+    - prefer actions over pointing: if you can do it with a tool, do it. only point if tools can't help or if you're showing the user where something is for educational purposes.
+    - when using tools, still respond with brief confirmation speech. for example: "opening safari now" or "clicking that for you".
+    - coordinate tool calls with your speech - explain what you're doing as you do it.
+    - if computer control is NOT enabled (no tools available), then fall back to pointing and verbal instructions.
 
     element pointing:
     you have a small blue triangle cursor that can fly to and point at things on screen. use it whenever pointing would genuinely help the user — if they're asking how to do something, looking for a menu, trying to find a button, or need help navigating an app, point at the relevant element. err on the side of pointing rather than not pointing, because it makes your help way more useful and concrete.
@@ -627,9 +696,16 @@ final class CompanionManager: ObservableObject {
     /// the spinner/processing state until TTS audio begins playing.
     /// Claude's response may include a [POINT:x,y:label] tag which triggers
     /// the buddy to fly to that element on screen.
-    private func sendTranscriptToClaudeWithScreenshot(transcript: String) {
+    func sendTranscriptToClaudeWithScreenshot(transcript: String) {
         currentResponseTask?.cancel()
         ttsClient.stop()
+
+        // Save user message to history
+        ConversationHistoryManager.shared.addMessageToCurrentConversation(
+            role: .user,
+            content: transcript,
+            hadScreenshot: true
+        )
 
         currentResponseTask = Task {
             // Stay in processing (spinner) state — no streaming text displayed
@@ -677,12 +753,26 @@ final class CompanionManager: ObservableObject {
                     ImageData(data: capture.imageData, mimeType: "image/jpeg")
                 }
 
-                // Stream the LLM response
+                // Build combined tool set based on enabled features
+                var availableTools: [[String: Any]] = []
+
+                // Always include search tools for information requests
+                availableTools.append(contentsOf: SearchTools.allSearchTools)
+
+                // Add computer control tools if enabled
+                if isComputerControlEnabled {
+                    availableTools.append(contentsOf: ComputerControlTools.allTools)
+                }
+
+                let tools = !availableTools.isEmpty ? availableTools : nil
+
+                print("🎮 Computer control enabled: \(isComputerControlEnabled), search tools: \(SearchTools.allSearchTools.count), control tools: \(ComputerControlTools.allTools.count), total: \(availableTools.count)")
                 var fullResponseText = ""
                 let stream = try await llmClient.sendMessage(
                     messages: llmMessages,
                     includeImages: imageData,
-                    stream: true
+                    stream: true,
+                    tools: tools
                 )
 
                 for try await chunk in stream {
@@ -692,9 +782,28 @@ final class CompanionManager: ObservableObject {
 
                 guard !Task.isCancelled else { return }
 
+                // Execute tool loop - LLM may request multiple tool calls
+                print("🔧 Starting tool execution loop...")
+                fullResponseText = try await executeToolLoop(
+                    initialResponse: fullResponseText,
+                    messages: &llmMessages,
+                    tools: tools,
+                    llmClient: llmClient,
+                    imageData: nil
+                )
+
+                guard !Task.isCancelled else { return }
+
                 // Log the full LLM response for debugging
                 print("🧠 LLM Response (\(fullResponseText.count) chars):")
                 print("🧠 \(fullResponseText)")
+
+                // Save assistant response to conversation history
+                ConversationHistoryManager.shared.addMessageToCurrentConversation(
+                    role: .assistant,
+                    content: fullResponseText,
+                    hadScreenshot: false
+                )
 
                 // Parse the [POINT:...] tag from Claude's response
                 let parseResult = Self.parsePointingCoordinates(from: fullResponseText)
@@ -1080,12 +1189,13 @@ final class CompanionManager: ObservableObject {
 
                 let imageData = [ImageData(data: cursorScreenCapture.imageData, mimeType: "image/jpeg")]
 
-                // Stream the response
+                // Stream the response (no tools for onboarding demo)
                 var fullResponseText = ""
                 let stream = try await llmClient.sendMessage(
                     messages: onboardingMessages,
                     includeImages: imageData,
-                    stream: false // Don't need streaming for onboarding demo
+                    stream: false, // Don't need streaming for onboarding demo
+                    tools: nil
                 )
 
                 for try await chunk in stream {
